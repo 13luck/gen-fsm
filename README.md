@@ -145,6 +145,32 @@ Explore various scenarios ranging from basic flows to advanced language features
 <br>
     
 <details>
+<summary>🟢 Your first yield</summary>
+
+Think of `yield` as a blank to fill in. The barista asks a question and pauses. The next `dispatch` supplies the answer.
+
+```js
+import { genFSM } from 'gen-fsm'
+
+async function* Barista() {
+  console.log('What would you like?')
+  const drink = yield
+
+  console.log('And your name?')
+  const name = yield
+
+  console.log(`${drink} for ${name}!`)
+}
+
+const cafe = genFSM(Barista)   // What would you like?
+await cafe.dispatch('Latte')   // And your name?
+await cafe.dispatch('Alex')    // Latte for Alex!
+```
+
+The barista remembers `drink` while waiting for `name`. When the function ends, the machine stops.
+</details>
+
+<details>
 <summary>🟢 Basic transition</summary>
 
 Transitioning between states using `return`.
