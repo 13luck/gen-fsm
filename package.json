@@ -1,6 +1,6 @@
 {
   "name": "gen-fsm",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "A zero-dependency FSM engine that treats your application logic as a linear scenario of asynchronous states",
   "homepage": "https://github.com/13luck/gen-fsm#readme",
   "keywords": ["fsm", "ai", "game", "simulation", "async", "generator"],
@@ -14,6 +14,7 @@
     "clean": "del-cli ./lib",
     "build": "npm run clean && tsc -p ./tsconfig.json",
     "test": "vitest",
+    "bench": "npm run build && node bench/fsm.mjs",
     "semantic-release": "semantic-release",
     "publish": "npm publish --access=public",
     "prepack": "npm run build"

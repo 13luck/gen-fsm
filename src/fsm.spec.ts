@@ -37,6 +37,117 @@ describe('genFSM', () => {
     expect(log).toEqual(['Sleep:Enter', 'Sleep:Exit', 'Active:Enter'])
   })
 
+  it('enters the next state without waiting for an event', async () => {
+    const entered = vi.fn()
+
+    async function* Ready() {
+      entered()
+      yield
+    }
+
+    genFSM(async function* () { return Ready })
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(entered).toHaveBeenCalledOnce()
+  })
+
+  it('delivers the first event after a chain of automatic transitions', async () => {
+    const received = vi.fn()
+    async function* Ready() {
+      const event: unknown = yield
+      received(event)
+    }
+    async function* Check() { return Ready }
+    async function* Load() {
+      await Promise.resolve()
+      return Check
+    }
+
+    await genFSM(Load).dispatch('first')
+    expect(received).toHaveBeenCalledWith('first')
+  })
+
+  it('stops without a yield and clears timers from every exited state', async () => {
+    async function* Done(context: StateContext) {
+      context.schedule(100)
+    }
+    const fsm = genFSM(async function* (context) {
+      context.schedule(100)
+      return Done
+    })
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(vi.getTimerCount()).toBe(0)
+    await expect(fsm.dispatch('late')).rejects.toThrow('FSM stopped')
+  })
+
+  it('preserves FIFO order across a large burst and events added while draining', async () => {
+    const events: number[] = []
+
+    const fsm = genFSM(async function* () {
+      while (true) {
+        const event: unknown = yield
+        events.push(event as number)
+        if (event === 0) await fsm.dispatch(10_000)
+      }
+    })
+
+    const first = fsm.dispatch(0)
+    for (let i = 1; i < 10_000; i++) void fsm.dispatch(i)
+    await first
+    expect(events).toEqual(Array.from({ length: 10_001 }, (_, i) => i))
+  })
+
+  it('discards the rest of the current batch and newly queued events on stop', async () => {
+    const events: unknown[] = []
+
+    const fsm = genFSM(async function* () {
+      while (true) {
+        const event: unknown = yield
+        events.push(event)
+        if (event === 'stop') {
+          await fsm.dispatch('next batch')
+          return
+        }
+      }
+    })
+
+    const drain = fsm.dispatch('start')
+
+    void fsm.dispatch('stop')
+    void fsm.dispatch('same batch')
+
+    await drain
+    expect(events).toEqual(['start', 'stop'])
+    await expect(fsm.dispatch('late')).rejects.toThrow('FSM stopped')
+  })
+
+  it('shares one shallow copy across states but not across machines', async () => {
+    const initial = { count: 0, shared: [] as number[] }
+    type Context = StateContext<typeof initial>
+    const contexts: Context[] = []
+
+    async function* Next(ctx: Context) {
+      contexts.push(ctx)
+      ctx.shared.push(ctx.count)
+    }
+
+    async function* Start(ctx: Context) {
+      contexts.push(ctx)
+      ctx.count++
+      yield
+      return Next
+    }
+
+    await genFSM(Start, initial).dispatch('next')
+    await genFSM(Start, initial).dispatch('next')
+
+    expect(contexts[0]).toBe(contexts[1])
+    expect(contexts[2]).toBe(contexts[3])
+    expect(contexts[0]).not.toBe(contexts[2])
+    expect(initial).toEqual({ count: 0, shared: [1, 1] })
+  })
+
   it('dispatches scheduled event', async () => {
     vi.useFakeTimers()
     const log: string[] = []

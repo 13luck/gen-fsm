@@ -68,7 +68,15 @@ const fsm = genFSM(AsyncGenerator, context)
 ```
 
 Runs an FSM state generator with the given initial generator and context.
-Use context for variables that should persist across states.
+The machine starts immediately and follows `return NextState` transitions until a state reaches `yield` or the machine stops. A state can transition without yielding. Avoid cycles that never wait for an event or asynchronous work.
+
+Each machine makes one shallow copy of the initial context and shares it across all its states. Reassigning a field changes only the machine's copy. To share mutable data with the caller, pass a nested object:
+
+```ts
+const player = { health: 100 }
+const fsm = genFSM(Alive, { player })
+// Inside Alive, context.player.health -= 10 also updates player.health outside
+```
 
 
 ### `dispatch`
@@ -78,7 +86,7 @@ await fsm.dispatch(event)
 ```
 
 Dispatches an event to the FSM, it executes `generator.next(event)` under the hood.
-Use `await` if you want to wait for the state update to complete or simply fire and forget.
+When idle, `dispatch` starts processing and its promise resolves when the queue drains or the machine stops. While processing, further calls enqueue events in FIFO order and resolve immediately, without waiting for those events to run. Stopping discards pending events. Calls after the machine has stopped reject.
 
 
 ### `schedule`
@@ -382,7 +390,11 @@ const fsm = genFSM(Scenario)
 
 <br>
     
-More examples can be found in `fsm.spec.ts`.
+More examples can be found in `src/fsm.spec.ts`.
+
+## Development
+
+Run `npm test -- --run` for the test suite or `npm run bench` to build and measure sequential dispatch, transitions and bursts of events.
 
 
 ## License

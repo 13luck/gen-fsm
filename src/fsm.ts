@@ -13,7 +13,7 @@ type State<T extends object = {}> = (context: StateContext<T>) => StateGenerator
  * - `throw error`: Propagates a programmer error (breach of contract) and triggers the `finally` block for cleanup.
  *
  * @param initial - The starting state function.
- * @param userContext - Extends state context.
+ * @param userContext - Initial data, shallow-copied once per machine.
  * @returns An object containing a `dispatch` method to send events to the machine.
  *
  * @example
@@ -29,12 +29,11 @@ export function genFSM<T extends object = {}>(
   initial: State<T>,
   userContext?: T,
 ): GenFSM {
-  const queue: unknown[] = []
-  const schedules = new Map<symbol, ReturnType<typeof setTimeout>>()
-
+  let queue: unknown[] = []
   let dispatching = false
-  let dispatch: (event: unknown) => Promise<void> = undefined!
   let stopped = false
+
+  const schedules = new Map<symbol, ReturnType<typeof setTimeout>>()
 
   const context: StateContext<T> = {
     ...(userContext ?? ({} as T)),
@@ -51,54 +50,59 @@ export function genFSM<T extends object = {}>(
     }
   }
 
-  async function* run() {
-    let current: State<T> | void = initial
+  let state = initial(context)
+  const ready = step()
 
+  function clearSchedules() {
+    for (const timer of schedules.values()) clearTimeout(timer)
+    schedules.clear()
+  }
+
+  async function step(event?: unknown) {
     try {
-      while (current) {
-        const state = current(context)
+      let result = await state.next(event)
 
-        try {
-          await state.next()
-
-          cycle: while (true) {
-            const event: unknown = yield
-            const { done, value } = await state.next(event)
-
-            if (!done) continue
-
-            current = value
-            break cycle
-          }
-
-        } finally {
-          for (const timer of schedules.values()) clearTimeout(timer)
-          schedules.clear()
+      while (result.done) {
+        clearSchedules()
+        const next = result.value
+        if (!next) {
+          stopped = true
+          return
         }
-      }
 
-    } finally {
+        state = next(context)
+        result = await state.next()
+      }
+    } catch (error) {
       stopped = true
-      queue.length = 0
+      clearSchedules()
+      throw error
     }
   }
 
-  const machine = run()
-  const ready = machine.next()
-
-  dispatch = async event => {
+  async function dispatch(event: unknown) {
     if (stopped) throw new Error('FSM stopped')
+    if (dispatching) {
+      queue.push(event)
+      return
+    }
 
-    queue.push(event)
-
-    if (dispatching) return
     dispatching = true
-
     try {
       await ready
-      while (queue.length) await machine.next(queue.shift())
+      if (!stopped) await step(event)
 
+      // Events arriving during a batch go into the next one
+      while (queue.length && !stopped) {
+        const batch = queue
+        queue = []
+        for (const pending of batch) {
+          await step(pending)
+          if (stopped) break
+        }
+      }
     } finally {
+      queue.length = 0
       dispatching = false
     }
   }
