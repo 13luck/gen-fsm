@@ -8,6 +8,11 @@ Not another FSM library. Rather than constructing an FSM over JavaScript, we'll 
 - NO DSL
 - Just vanilla JavaScript async function* generators ✨
 
+
+### References
+
+[How I Found a Finite State Machine Inside JavaScript](https://tezee.art/articles/how-i-found-fsm-in-js?lang=en)
+
 <br>
 
 The 3 building blocks of **FSM** concepts:
@@ -32,11 +37,6 @@ The 3 building blocks of **FSM** concepts:
 - ⏳ async / await / yield
 - ✅ Written in TypeScript 
 - 🗜️ Extra small / zero dependencies
-
-
-### References
-
-- [How I Found a Finite State Machine Inside JavaScript](https://tezee.art/articles/how-i-found-fsm-in-js?lang=en)
 
 <br>
 
