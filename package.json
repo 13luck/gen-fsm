@@ -1,42 +1,35 @@
 {
   "name": "gen-fsm",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "A zero-dependency FSM engine that treats your application logic as a linear scenario of asynchronous states",
   "homepage": "https://github.com/13luck/gen-fsm#readme",
-  "keywords": ["fsm", "ai", "game", "simulation", "async", "generator"],
+  "keywords": [
+    "fsm",
+    "ai",
+    "game",
+    "simulation",
+    "async",
+    "generator"
+  ],
   "author": "Alexey Ozerov",
   "license": "MIT",
   "type": "module",
   "types": "./lib/index.d.ts",
   "main": "./lib/index.js",
-  "files": ["lib/**/*"],
+  "files": [
+    "lib/**/*"
+  ],
   "scripts": {
-    "clean": "del-cli ./lib",
+    "clean": "node -e \"require('node:fs').rmSync('lib', { recursive: true, force: true })\"",
     "build": "npm run clean && tsc -p ./tsconfig.json",
     "test": "vitest",
     "bench": "npm run build && node bench/fsm.mjs",
-    "semantic-release": "semantic-release",
-    "publish": "npm publish --access=public",
     "prepack": "npm run build"
   },
   "devDependencies": {
-    "@types/node": "^22.12.0",
-    "del-cli": "^6.0.0",
-    "semantic-release": "^24.2.1",
-    "typescript": "^5.7.3",
-    "vitest": "^4.0.8"
-  },
-  "release": {
-    "branches": ["main"],
-    "dryRun": true,
-    "plugins": [
-      [
-        "@semantic-release/npm",
-        {
-          "npmPublish": false
-        }
-      ]
-    ]
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
   },
   "publishConfig": {
     "access": "public"
