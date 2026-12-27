@@ -33,6 +33,11 @@ The 3 building blocks of **FSM** concepts:
 - ✅ Written in TypeScript 
 - 🗜️ Extra small / zero dependencies
 
+
+### References
+
+- [How I Found a Finite State Machine Inside JavaScript](https://tezee.art/articles/how-i-found-fsm-in-js?lang=en)
+
 <br>
 
 ## Installation
